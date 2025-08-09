@@ -1,0 +1,147 @@
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Trophy, Star, Crown, Medal } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+import { Goat } from "@/entities/Goat";
+
+export default function Leaderboard() {
+  const [goats, setGoats] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadGoats();
+  }, []);
+
+  const loadGoats = async () => {
+    try {
+      const goatList = await Goat.list('-celebrity_votes');
+      setGoats(goatList.filter(goat => goat.photo_url));
+      setIsLoading(false);
+    } catch (error) {
+      console.error("Error loading goats:", error);
+      setIsLoading(false);
+    }
+  };
+
+  const voteForGoat = async (goatId) => {
+    try {
+      const goat = goats.find(g => g.id === goatId);
+      if (!goat) return;
+
+      const newVotes = (goat.celebrity_votes || 0) + 1;
+      await Goat.update(goatId, { celebrity_votes: newVotes });
+      
+      setGoats(prev => prev.map(g => 
+        g.id === goatId ? { ...g, celebrity_votes: newVotes } : g
+      ).sort((a, b) => (b.celebrity_votes || 0) - (a.celebrity_votes || 0)));
+      
+    } catch (error) {
+      console.error("Error voting:", error);
+    }
+  };
+
+  const getRankColor = (index) => {
+    switch (index) {
+      case 0: return "border-amber-400 bg-gradient-to-br from-amber-50 to-yellow-100";
+      case 1: return "border-gray-400 bg-gradient-to-br from-gray-50 to-slate-100";
+      case 2: return "border-orange-400 bg-gradient-to-br from-orange-50 to-rose-100";
+      default: return "border-pink-200 bg-gradient-to-br from-pink-50 to-purple-50";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4 animate-bounce">🏆</div>
+          <p className="text-xl text-rose-600">Loading celebrity goats...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-4 pt-8">
+      {/* Header */}
+      <motion.div
+        initial={{ y: -50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="text-center mb-8"
+      >
+        <div className="text-6xl mb-4">🏆</div>
+        <h1 className="text-4xl font-black text-amber-600 mb-2 font-serif">
+          Celebrity Goats
+        </h1>
+        <p className="text-rose-600 px-4 mt-2">
+          Vote for your favorite goats to make them famous!
+        </p>
+      </motion.div>
+
+      <div className="max-w-md mx-auto space-y-4">
+        {goats.length === 0 ? (
+          <Card className="border-4 border-gray-400 bg-gradient-to-br from-gray-50 to-slate-100 rounded-3xl">
+            <CardContent className="p-6 text-center">
+              <div className="text-5xl mb-4">📷</div>
+              <h3 className="text-xl font-bold text-gray-700 mb-3">
+                No Celebrities Yet!
+              </h3>
+              <p className="text-gray-600">
+                Analyze some goats to start the contest!
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          goats.map((goat, index) => (
+            <motion.div
+              key={goat.id}
+              initial={{ x: index % 2 === 0 ? -100 : 100, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              transition={{ delay: index * 0.1 }}
+            >
+              <Card className={`border-4 shadow-lg rounded-2xl ${getRankColor(index)}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-4">
+                    <div className="flex flex-col items-center justify-center w-16">
+                      {index === 0 && <Crown className="w-8 h-8 text-amber-500" />}
+                      {index === 1 && <Medal className="w-8 h-8 text-gray-500" />}
+                      {index === 2 && <Medal className="w-8 h-8 text-orange-500" />}
+                      <span className="font-bold text-xl text-gray-700">
+                        #{index + 1}
+                      </span>
+                    </div>
+
+                    <img
+                      src={goat.photo_url}
+                      alt={goat.name}
+                      className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md"
+                    />
+
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg text-gray-800 truncate">
+                        {goat.name || `Goat #${index + 1}`}
+                      </h3>
+                      <Badge variant="secondary" className="bg-white">
+                        {goat.personality || 'chaotic'}
+                      </Badge>
+                    </div>
+
+                    <Button
+                      onClick={() => voteForGoat(goat.id)}
+                      className="bg-pink-500 hover:bg-pink-600 text-white rounded-full font-bold h-14 w-14 flex flex-col p-1 leading-tight"
+                    >
+                      <Star className="w-5 h-5" />
+                      <span className="text-xs">{goat.celebrity_votes || 0}</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

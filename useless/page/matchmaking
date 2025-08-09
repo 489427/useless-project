@@ -1,0 +1,192 @@
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Heart, Sparkles, RefreshCw } from "lucide-react";
+
+import { Goat } from "@/entities/Goat";
+
+const MATCHMAKING_LINES = [
+  "A perfect bleat-mate found! 💕",
+  "You two are destined for barnyard drama! 🎭",
+  "The stars align for this goat romance! ✨",
+  "Two horns are better than one! 🤝",
+  "This match was made in goat heaven! 😇"
+];
+
+export default function Matchmaking() {
+  const [goats, setGoats] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [matchResult, setMatchResult] = useState(null);
+
+  useEffect(() => {
+    loadGoats();
+  }, []);
+
+  const loadGoats = async () => {
+    try {
+      const goatList = await Goat.list('-created_date');
+      setGoats(goatList.filter(goat => goat.photo_url));
+      setIsLoading(false);
+    } catch (error) {
+      console.error("Error loading goats:", error);
+      setIsLoading(false);
+    }
+  };
+
+  const findMatch = () => {
+    if (goats.length < 2) {
+      alert("You need at least 2 goat photos to start matchmaking!");
+      return;
+    }
+
+    const shuffled = [...goats].sort(() => 0.5 - Math.random());
+    const goat1 = shuffled[0];
+    const goat2 = shuffled[1];
+    
+    let compatibility = Math.floor(Math.random() * 41) + 60; // 60-100%
+    if (goat1.horn_style !== goat2.horn_style) compatibility += 5;
+    if (goat1.personality === 'dramatic' && goat2.personality === 'chill') compatibility += 10;
+    compatibility = Math.min(100, compatibility);
+
+    const randomLine = MATCHMAKING_LINES[Math.floor(Math.random() * MATCHMAKING_LINES.length)];
+    
+    setMatchResult({
+      goat1,
+      goat2,
+      compatibility,
+      matchLine: randomLine,
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4 animate-bounce">💕</div>
+          <p className="text-xl text-rose-600">Loading potential matches...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-4 pt-8">
+      {/* Header */}
+      <motion.div
+        initial={{ y: -50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="text-center mb-8"
+      >
+        <div className="text-6xl mb-4">💕</div>
+        <h1 className="text-4xl font-black text-pink-600 mb-2 font-serif">
+          Goat Matchmaking
+        </h1>
+        <p className="text-rose-600 px-4 mt-2">
+          Find the perfect bleat-mate for your goats!
+        </p>
+      </motion.div>
+
+      <div className="max-w-md mx-auto space-y-6">
+        {goats.length < 2 ? (
+          <Card className="border-4 border-rose-400 bg-gradient-to-br from-rose-50 to-amber-50 rounded-3xl">
+            <CardContent className="p-6 text-center">
+              <div className="text-5xl mb-4">📸</div>
+              <h3 className="text-xl font-bold text-rose-700 mb-3">
+                More Goats Needed!
+              </h3>
+              <p className="text-gray-700">
+                You need at least 2 goats to start matchmaking.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+            >
+              <Button
+                onClick={findMatch}
+                className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-6 rounded-2xl text-lg shadow-lg"
+              >
+                <Heart className="w-6 h-6 mr-2" />
+                Find Perfect Match!
+              </Button>
+            </motion.div>
+
+            {matchResult && (
+              <motion.div
+                initial={{ opacity: 0, y: 50 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <Card className="border-4 border-red-300 bg-gradient-to-br from-red-50 to-pink-100 shadow-2xl rounded-3xl">
+                  <CardContent className="p-6">
+                    <div className="text-center mb-6">
+                      <div className="text-5xl mb-3">💖</div>
+                      <h3 className="text-2xl font-bold text-red-700 mb-2">
+                        It's a Match!
+                      </h3>
+                      <p className="text-lg font-medium text-red-600">
+                        {matchResult.matchLine}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-center gap-4 mb-6">
+                      <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="text-center">
+                        <img
+                          src={matchResult.goat1.photo_url}
+                          alt={matchResult.goat1.name}
+                          className="w-24 h-24 object-cover rounded-full border-4 border-pink-400"
+                        />
+                        <p className="font-bold text-pink-700 mt-2">
+                          {matchResult.goat1.name || 'Goat 1'}
+                        </p>
+                      </motion.div>
+                      
+                      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.4 }} className="text-4xl text-red-500 animate-pulse">💕</motion.div>
+                      
+                      <motion.div initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="text-center">
+                        <img
+                          src={matchResult.goat2.photo_url}
+                          alt={matchResult.goat2.name}
+                          className="w-24 h-24 object-cover rounded-full border-4 border-pink-400"
+                        />
+                        <p className="font-bold text-pink-700 mt-2">
+                          {matchResult.goat2.name || 'Goat 2'}
+                        </p>
+                      </motion.div>
+                    </div>
+
+                    <div className="text-center mb-6">
+                      <div className="text-3xl font-black text-green-600 mb-2">
+                        {matchResult.compatibility}% Compatible!
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-4">
+                        <motion.div 
+                          className="bg-gradient-to-r from-pink-500 to-red-500 h-4 rounded-full"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${matchResult.compatibility}%` }}
+                          transition={{ duration: 1, ease: "circOut" }}
+                        ></motion.div>
+                      </div>
+                    </div>
+
+                    <Button
+                      onClick={findMatch}
+                      variant="outline"
+                      className="w-full mt-4 border-2 border-pink-400 text-pink-600 hover:bg-pink-50 font-bold rounded-xl"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Find Another Match
+                    </Button>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

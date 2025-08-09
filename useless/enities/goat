@@ -1,0 +1,74 @@
+{
+  "name": "Goat",
+  "type": "object",
+  "properties": {
+    "photo_url": {
+      "type": "string",
+      "description": "URL of the goat photo"
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female",
+        "mysterious"
+      ],
+      "description": "Detected gender of the goat"
+    },
+    "name": {
+      "type": "string",
+      "description": "User-given name for the goat"
+    },
+    "birth_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Birth date for horoscope generation"
+    },
+    "mood": {
+      "type": "string",
+      "description": "Current detected mood"
+    },
+    "celebrity_votes": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of votes for celebrity status"
+    },
+    "horn_style": {
+      "type": "string",
+      "enum": [
+        "curved",
+        "straight",
+        "small",
+        "majestic",
+        "none"
+      ],
+      "description": "Style of horns for matchmaking"
+    },
+    "fur_pattern": {
+      "type": "string",
+      "enum": [
+        "solid",
+        "spotted",
+        "striped",
+        "mixed",
+        "fluffy"
+      ],
+      "description": "Fur pattern for matchmaking"
+    },
+    "personality": {
+      "type": "string",
+      "enum": [
+        "dramatic",
+        "chill",
+        "mischievous",
+        "noble",
+        "chaotic"
+      ],
+      "description": "Detected personality for matchmaking"
+    }
+  },
+  "required": [
+    "photo_url",
+    "gender"
+  ]
+}

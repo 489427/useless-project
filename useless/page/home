@@ -1,0 +1,355 @@
+import React, { useState, useRef } from "react";
+import { Camera, Upload, Sparkles, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+import { Goat } from "@/entities/Goat";
+import { UploadFile, InvokeLLM } from "@/integrations/Core";
+
+export default function Home() {
+  const navigate = useNavigate();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [capturedImage, setCapturedImage] = useState(null);
+  const [showNameInput, setShowNameInput] = useState(false);
+  const [goatName, setGoatName] = useState("");
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const fileInputRef = useRef(null);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [stream, setStream] = useState(null);
+
+  const startCamera = async () => {
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment' } 
+      });
+      setStream(mediaStream);
+      if (videoRef.current) {
+        videoRef.current.srcObject = mediaStream;
+      }
+      setShowCamera(true);
+    } catch (error) {
+      alert("Camera access denied. Please use upload instead!");
+    }
+  };
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    
+    if (!canvas || !video || !video.videoWidth) {
+      console.error("Camera or canvas not ready for capture.");
+      stopCamera();
+      return;
+    }
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    
+    canvas.toBlob(async (blob) => {
+      if (blob && blob instanceof Blob) {
+        setCapturedImage(URL.createObjectURL(blob));
+        setUploadedFile(blob);
+        setShowNameInput(true);
+      } else {
+        console.error("Canvas toBlob failed to produce a valid blob.");
+      }
+      stopCamera();
+    }, 'image/jpeg', 0.8);
+  };
+
+  const handleFileUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    if (file instanceof File) {
+      setCapturedImage(URL.createObjectURL(file));
+      setUploadedFile(file);
+      setShowNameInput(true);
+    } else {
+      console.error("Uploaded item is not a valid file.");
+    }
+  };
+
+  const handleNameSubmit = async () => {
+    if (!goatName.trim()) {
+      alert("Please enter a name for your goat!");
+      return;
+    }
+    
+    if (uploadedFile) {
+      await processGoatImage(uploadedFile);
+    }
+  };
+
+  const processGoatImage = async (file) => {
+    setIsProcessing(true);
+    
+    try {
+      // Upload the image
+      const { file_url } = await UploadFile({ file });
+      
+      // Use AI to analyze the goat
+      const analysis = await InvokeLLM({
+        prompt: `Analyze this image of a goat. Determine:
+        1. Gender (male/female/mysterious if unclear)
+        2. Horn style (curved/straight/small/majestic/none)
+        3. Fur pattern (solid/spotted/striped/mixed/fluffy)
+        4. Personality vibe (dramatic/chill/mischievous/noble/chaotic)
+        5. Current mood (choose from: existential dread, ready to headbutt, contemplating grass, feeling photogenic, plotting escape, zen master, drama queen, snack obsessed)
+        
+        Be creative and funny with the personality and mood assessment!`,
+        file_urls: [file_url],
+        response_json_schema: {
+          type: "object",
+          properties: {
+            gender: { type: "string" },
+            horn_style: { type: "string" },
+            fur_pattern: { type: "string" },
+            personality: { type: "string" },
+            mood: { type: "string" },
+            confidence: { type: "number" }
+          }
+        }
+      });
+
+      // Save goat to database
+      const goat = await Goat.create({
+        photo_url: file_url,
+        gender: analysis.gender || 'mysterious',
+        horn_style: analysis.horn_style || 'mysterious',
+        fur_pattern: analysis.fur_pattern || 'mixed',
+        personality: analysis.personality || 'chaotic',
+        mood: analysis.mood || 'contemplating grass',
+        name: goatName.trim()
+      });
+
+      // Navigate to results
+      navigate(`${createPageUrl("Results")}?goatId=${goat.id}`);
+      
+    } catch (error) {
+      alert("Something went wrong analyzing your goat!");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const resetUpload = () => {
+    setCapturedImage(null);
+    setShowNameInput(false);
+    setGoatName("");
+    setUploadedFile(null);
+  };
+
+  return (
+    <div className="min-h-screen p-4">
+      {/* Header */}
+      <motion.div 
+        initial={{ y: -50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="text-center mb-8 pt-4"
+      >
+        <h1 className="text-5xl font-black text-pink-600 mb-2 font-serif">
+          ആട് ജീവിതം
+        </h1>
+        <p className="text-lg text-rose-600 px-4">
+          Upload your goat photo & discover its mystical secrets! 🐐✨
+        </p>
+      </motion.div>
+
+      {!showCamera && !isProcessing && !showNameInput && (
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.2, type: 'spring', stiffness: 120 }}
+          className="max-w-md mx-auto space-y-6"
+        >
+          {/* Upload Option */}
+          <Card className="overflow-hidden border-4 border-pink-300 shadow-2xl rounded-3xl group">
+            <CardContent className="p-8 text-center bg-gradient-to-b from-pink-50 to-rose-50 transition-transform duration-300 group-hover:scale-105">
+              <div className="text-6xl mb-4 transition-transform duration-300 group-hover:rotate-[-10deg]">📁</div>
+              <h3 className="text-xl font-bold text-pink-700 mb-2">Upload Photo</h3>
+              <p className="text-gray-600 mb-4">Select an image from your gallery</p>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl transform hover:scale-105 transition-all shadow-lg"
+              >
+                <Upload className="w-5 h-5 mr-2" />
+                Choose Photo
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </CardContent>
+          </Card>
+          
+          {/* Camera Option */}
+          <Card className="overflow-hidden border-4 border-purple-300 shadow-2xl rounded-3xl group">
+            <CardContent className="p-8 text-center bg-gradient-to-b from-purple-50 to-pink-50 transition-transform duration-300 group-hover:scale-105">
+              <div className="text-6xl mb-4 transition-transform duration-300 group-hover:rotate-[10deg]">📸</div>
+              <h3 className="text-xl font-bold text-purple-700 mb-2">Capture with Camera</h3>
+              <p className="text-gray-600 mb-4">Take a fresh photo of your goat</p>
+              <Button
+                onClick={startCamera}
+                className="w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-xl transform hover:scale-105 transition-all shadow-lg"
+              >
+                <Camera className="w-5 h-5 mr-2" />
+                Open Camera
+              </Button>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Camera View */}
+      {showCamera && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="max-w-md mx-auto"
+        >
+          <Card className="overflow-hidden border-4 border-purple-400 rounded-3xl">
+            <CardContent className="p-4">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                className="w-full rounded-lg"
+              />
+              <canvas ref={canvasRef} className="hidden" />
+              <div className="flex gap-4 mt-4">
+                <Button
+                  onClick={stopCamera}
+                  variant="outline"
+                  className="flex-1 rounded-xl"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={capturePhoto}
+                  className="flex-1 bg-purple-500 hover:bg-purple-600 rounded-xl"
+                >
+                  📸 Capture Goat
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Name Input Screen */}
+      {showNameInput && capturedImage && !isProcessing && (
+        <motion.div
+          initial={{ opacity: 0, y: 50 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-md mx-auto space-y-6"
+        >
+          {/* Preview Image */}
+          <Card className="border-4 border-pink-300 shadow-2xl rounded-3xl overflow-hidden">
+            <CardContent className="p-0">
+              <img
+                src={capturedImage}
+                alt="Your goat"
+                className="w-full aspect-square object-cover"
+              />
+            </CardContent>
+          </Card>
+
+          {/* Name Input Form */}
+          <Card className="border-4 border-purple-300 shadow-2xl rounded-3xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="text-center mb-4">
+                <h3 className="text-2xl font-bold text-purple-700">What's your goat's name?</h3>
+                <p className="text-gray-600 mt-2">Give your mystical goat a beautiful name!</p>
+              </div>
+              
+              <div>
+                <Label htmlFor="goatName" className="text-purple-700 font-bold text-lg">
+                  Goat's Name
+                </Label>
+                <Input
+                  id="goatName"
+                  value={goatName}
+                  onChange={(e) => setGoatName(e.target.value)}
+                  placeholder="Enter a magical name..."
+                  className="mt-2 border-2 border-purple-200 rounded-xl text-lg p-3"
+                  onKeyPress={(e) => e.key === 'Enter' && handleNameSubmit()}
+                  autoFocus
+                />
+              </div>
+              
+              <div className="flex gap-3 mt-6">
+                <Button
+                  onClick={resetUpload}
+                  variant="outline"
+                  className="flex-1 border-2 border-gray-300 rounded-xl py-3"
+                >
+                  Try Again
+                </Button>
+                <Button
+                  onClick={handleNameSubmit}
+                  className="flex-1 bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl"
+                >
+                  Analyze Goat!
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Processing */}
+      {isProcessing && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="max-w-md mx-auto text-center"
+        >
+          <Card className="border-4 border-amber-400 shadow-2xl rounded-3xl">
+            <CardContent className="p-8 bg-gradient-to-b from-amber-50 to-rose-50">
+              <motion.div 
+                className="text-6xl mb-4"
+                animate={{ rotate: [0, 10, -10, 10, 0], scale: [1, 1.1, 1, 1.1, 1] }}
+                transition={{ duration: 1, repeat: Infinity }}
+              >
+                🔮
+              </motion.div>
+              <h3 className="text-2xl font-bold text-amber-700 mb-4">
+                Analyzing {goatName}...
+              </h3>
+              <p className="text-lg text-gray-600 mb-4">
+                The goat spirits are revealing {goatName}'s secrets...
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-500 animate-spin" />
+                <span className="text-amber-600 font-medium">Reading mystical goat vibes</span>
+                <Zap className="w-5 h-5 text-amber-500 animate-pulse" />
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+    </div>
+  );
+}
